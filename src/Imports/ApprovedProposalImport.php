@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithColumnLimit;
 use Nawasara\Hibah\Models\ApprovedProposal;
 use Nawasara\Registry\Models\Opd;
 
@@ -39,7 +40,7 @@ use Nawasara\Registry\Models\Opd;
  * Runs with OpdScope bypassed: import is an admin/console operation that
  * must write across all OPD regardless of who triggered it.
  */
-class ApprovedProposalImport implements ToCollection, WithChunkReading, WithMultipleSheets
+class ApprovedProposalImport implements ToCollection, WithChunkReading, WithColumnLimit, WithMultipleSheets
 {
     public int $read = 0;
     public int $skipped = 0;
@@ -65,6 +66,25 @@ class ApprovedProposalImport implements ToCollection, WithChunkReading, WithMult
         protected int $tahun,
         protected bool $dry = false,
     ) {}
+
+    /**
+     * Baca hanya kolom template (A sampai AB, 28 kolom).
+     *
+     * Tanpa batas ini Maatwebsite membaca tiap baris sampai kolom tertinggi
+     * yang dicatat PhpSpreadsheet, dan itu ikut GAYA kolom, bukan hanya isi.
+     * Berkas yang memformat "seluruh kolom" membawa `<col min="29"
+     * max="16384">`; 29 Desember 2026 satu berkas 4.169 baris dibaca
+     * 16.384 sel per baris dan menghabiskan memori 256 MB, bahkan 1 GB.
+     * Dengan batas ini berkas yang sama selesai dengan 45 MB.
+     *
+     * Indeks tertinggi yang dibaca importRow() adalah 27 (Jenis BK). Bila
+     * template menambah kolom, geser batas ini; ImportColumnLimitTest
+     * menagihnya.
+     */
+    public function endColumn(): string
+    {
+        return 'AB';
+    }
 
     public function chunkSize(): int
     {
