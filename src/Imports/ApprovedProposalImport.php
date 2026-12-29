@@ -62,6 +62,37 @@ class ApprovedProposalImport implements ToCollection, WithChunkReading, WithColu
      */
     public array $rejected = [];
 
+    /**
+     * Penolakan dikelompokkan per alasan, untuk layar hasil impor.
+     *
+     * Satu kolom yang kosong menolak SEMUA baris dengan alasan yang sama
+     * (29 Desember 2026: 4.166 baris, kolom Jenis Penerima kosong). Daftar
+     * per baris berarti ribuan entri kembar di state Livewire dan di layar;
+     * per alasan cukup beberapa baris, masing-masing dengan contoh nomor
+     * baris Excel. `row` sama dengan nomor baris sheet karena pembaca
+     * mulai dari baris 1 tanpa heading row, dan baris kosong ikut dihitung.
+     *
+     * @return list<array{reason:string, count:int, rows:list<int>}>
+     */
+    public function rejectionSummary(int $sampleRows = 10): array
+    {
+        $groups = [];
+
+        foreach ($this->rejected as ['row' => $row, 'reason' => $reason]) {
+            $groups[$reason] ??= ['reason' => $reason, 'count' => 0, 'rows' => []];
+            $groups[$reason]['count']++;
+
+            if (count($groups[$reason]['rows']) < $sampleRows) {
+                $groups[$reason]['rows'][] = $row;
+            }
+        }
+
+        $summary = array_values($groups);
+        usort($summary, fn (array $a, array $b) => $b['count'] <=> $a['count']);
+
+        return $summary;
+    }
+
     public function __construct(
         protected int $tahun,
         protected bool $dry = false,
@@ -577,15 +608,16 @@ class ApprovedProposalImport implements ToCollection, WithChunkReading, WithColu
     protected function rejectionReason(?string $purpose, ?string $form, ?string $recipientType): ?string
     {
         if ($purpose === null) {
-            return 'Peruntukan tidak dikenali — isi Hibah, Bansos, atau Bantuan Keuangan.';
+            return 'Peruntukan (kolom C) kosong atau tidak dikenali. Isi Hibah, Bansos, atau Bantuan Keuangan.';
         }
 
         if ($form === null) {
-            return 'Bentuk tidak dikenali — isi Uang atau Barang.';
+            return 'Bentuk (kolom J) kosong atau tidak dikenali. Isi Uang atau Barang.';
         }
 
         if ($recipientType === null) {
-            return 'Jenis penerima tidak dikenali.';
+            return 'Jenis Penerima (kolom S) kosong atau tidak dikenali. Isi salah satu: '
+                .implode(', ', ApprovedProposal::RECIPIENT_TYPES).'.';
         }
 
         if (! ApprovedProposal::isValidCombination($purpose, $form, $recipientType)) {
@@ -596,7 +628,7 @@ class ApprovedProposalImport implements ToCollection, WithChunkReading, WithColu
                 ApprovedProposal::PURPOSES[$purpose],
                 ApprovedProposal::FORMS[$form],
                 ApprovedProposal::RECIPIENT_TYPES[$recipientType] ?? $recipientType,
-                $sah === [] ? '—' : implode(', ', $sah),
+                $sah === [] ? 'tidak ada' : implode(', ', $sah),
             );
         }
 

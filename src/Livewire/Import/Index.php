@@ -59,19 +59,39 @@ class Index extends Component
         // akan gagal di baris pertama milik OPD lain.
         ApprovedProposal::withoutOpdWriteGuard(fn () => Excel::import($import, $path));
 
+        // `skipped` di importer mencakup baris yang ditolak. Di layar
+        // keduanya dipisah: baris kosong/header wajar dilewati, baris
+        // ditolak perlu dibetulkan petugas.
+        $rejectedCount = count($import->rejected);
+
         $this->result = [
             'read' => $import->read,
-            'skipped' => $import->skipped,
+            'skipped' => $import->skipped - $rejectedCount,
+            'rejected' => $rejectedCount,
             'created' => $import->created,
             'realisasi' => $import->disbursementsWritten,
             'opdCreated' => $import->opdCreated,
+            'rejections' => $import->rejectionSummary(),
         ];
 
         $this->reset('file');
-        $this->dispatch('toast', [
-            'type' => 'success',
-            'message' => "Import selesai — {$import->created} pengajuan dibuat.",
-        ]);
+
+        if ($import->created === 0 && $rejectedCount > 0) {
+            $this->dispatch('toast', [
+                'type' => 'error',
+                'message' => "Tidak ada pengajuan dibuat. {$rejectedCount} baris ditolak, lihat alasannya di bawah.",
+            ]);
+
+            return;
+        }
+
+        $message = "Import selesai: {$import->created} pengajuan dibuat.";
+
+        if ($rejectedCount > 0) {
+            $message .= " {$rejectedCount} baris ditolak.";
+        }
+
+        $this->dispatch('toast', ['type' => 'success', 'message' => $message]);
     }
 
     public function render()
