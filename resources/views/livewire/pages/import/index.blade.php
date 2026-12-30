@@ -56,7 +56,9 @@
 
                         <div>
                             <label class="block text-sm text-neutral-600 dark:text-neutral-300 mb-1">File Excel (.xlsx)</label>
-                            <input type="file" wire:model="file" accept=".xlsx,.xls" class="text-sm" />
+                            {{-- Native: nawasara-ui belum punya komponen unggah berkas. --}}
+                            <input type="file" wire:model="file" accept=".xlsx,.xls"
+                                class="text-sm text-neutral-700 dark:text-neutral-200 file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-medium file:bg-neutral-100 file:text-neutral-700 dark:file:bg-neutral-700 dark:file:text-neutral-100 hover:file:bg-neutral-200 dark:hover:file:bg-neutral-600" />
                             @error('file') <span class="text-xs text-rose-500">{{ $message }}</span> @enderror
                             <div wire:loading wire:target="file" class="text-xs text-neutral-400 mt-1">Mengunggah…</div>
                         </div>
